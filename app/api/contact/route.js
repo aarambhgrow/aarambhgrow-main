@@ -1,9 +1,22 @@
 import { Resend } from "resend";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+export const dynamic = "force-dynamic";
 
 export async function POST(request) {
   try {
+    const apiKey = process.env.RESEND_API_KEY;
+    if (!apiKey) {
+      console.error("Missing RESEND_API_KEY environment variable.");
+      return Response.json(
+        {
+          success: false,
+          message: "Email service is not configured.",
+        },
+        { status: 500 },
+      );
+    }
+
+    const resend = new Resend(apiKey);
     const body = await request.json();
     const { fullName, email, phone, subject, message } = body;
 
@@ -17,9 +30,23 @@ export async function POST(request) {
       );
     }
 
+    const fromEmail = process.env.EMAIL_FROM || "onboarding@resend.dev";
+    const toEmail = process.env.EMAIL_TO;
+
+    if (!toEmail) {
+      console.error("Missing EMAIL_TO environment variable.");
+      return Response.json(
+        {
+          success: false,
+          message: "Recipient email is not configured.",
+        },
+        { status: 500 },
+      );
+    }
+
     const { data, error } = await resend.emails.send({
-      from: process.env.EMAIL_FROM,
-      to: process.env.EMAIL_TO,
+      from: fromEmail,
+      to: toEmail,
       replyTo: email,
       subject: subject
         ? `New Contact Inquiry - ${subject}`
